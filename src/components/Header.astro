@@ -1,7 +1,7 @@
 
 ---
 import {blogPath} from '../lib/blog-language.mjs';
-const {language='id'}=Astro.props;
+const {language='en'}=Astro.props;
 const currentPath = Astro.url.pathname;
 const isBlogPage =
   currentPath === "/blog" ||

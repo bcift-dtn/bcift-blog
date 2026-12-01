@@ -1,6 +1,6 @@
 export const languages = ['id', 'en'];
 export const otherLanguage = language => language === 'en' ? 'id' : 'en';
-export const blogPath = (language = 'id') => language === 'en' ? '/blog/en/' : '/blog/';
+export const blogPath = (language = 'en') => language === 'id' ? '/blog/id/' : '/blog/';
 
 export function preferredLanguage(saved, browserLanguages) {
   if (languages.includes(saved)) return saved;

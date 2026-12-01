@@ -4,7 +4,7 @@ const alternate = language === 'id' ? 'en' : 'id';
 ---
 <div class="blog-language" data-blog-language={language}>
   <div class="language-options" role="group" aria-label={language === 'id' ? 'Bahasa blog' : 'Blog language'}>
-    {(['id', 'en'] as const).map(code => paths[code]
+    {(['en', 'id'] as const).map(code => paths[code]
       ? <a href={paths[code]} lang={code} hreflang={code} data-language-choice={code}
           aria-current={code === language ? 'true' : undefined}
           aria-label={code === 'id' ? 'Bahasa Indonesia' : 'English'}>{code.toUpperCase()}</a>

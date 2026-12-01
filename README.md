@@ -52,7 +52,7 @@ Judul SEO opsional; fallback judul artikel. Ringkasan menjadi meta description. 
 
 Produksi memerlukan Node, disk persisten dan HTTPS. Proxy `/blog/`, `/_astro/`, `/images/`, `/favicon.png` sesuai aplikasi; jangan mengganti homepage utama BCIFT. Proxy harus memvalidasi host serta menimpa header X-Forwarded-For/Host/Proto dan membatasi port backend agar hanya bisa diakses proxy. Batas body 8 MB. Keanggotaan internal membatasi akses dashboard, bukan menyembunyikan URL login.
 
-Blog menyediakan Bahasa Indonesia di `/blog/` dan English di `/blog/en/`. Artikel sumber memakai alamat `/blog/<slug>/`. Versi kedua masuk ke sitemap setelah opsi terbit di Blog Studio diaktifkan. Draf terjemahan dapat dicek dari tombol Pratinjau artikel.
+Blog menyediakan English sebagai bahasa awal di `/blog/` dan Bahasa Indonesia di `/blog/id/`. Artikel sumber memakai alamat `/blog/<slug>/`. Versi kedua masuk ke sitemap setelah opsi terbit di Blog Studio diaktifkan. Draf terjemahan dapat dicek dari tombol Pratinjau artikel.
 
 Untuk mengaktifkan **Buat draf terjemahan**, buat API key DeepL API Developer, lalu masuk sebagai admin dan simpan key di **Tim & akses → Terjemahan otomatis**. Buat PIN 6–12 angka saat pertama kali menyimpan. Penggantian key memerlukan PIN yang sama. Simpan seluruh folder data persisten saat backup atau migrasi karena key tersimpan terenkripsi di SQLite dan file `deepl.key` digunakan untuk membukanya. Judul, ringkasan, isi, judul SEO, dan alt gambar dikirim ke DeepL saat editor meminta draf.
 

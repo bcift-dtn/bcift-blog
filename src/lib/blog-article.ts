@@ -1,3 +1,4 @@
+import '../server/analytics.mjs';
 import {articlePaths, inLanguage, postLanguage, posts} from './posts';
 import {asPost, db} from '../server/cms.mjs';
 
@@ -15,8 +16,14 @@ export async function getBlogArticle(slug: string | undefined, language?: string
  const post = inLanguage(original, selected, preview);
  if (!post) return null;
 
+ const viewsBySlug = new Map(
+  db.prepare('SELECT slug, SUM(views) AS views FROM article_analytics_daily GROUP BY slug')
+   .all().map(row => [String(row.slug), Number(row.views)]),
+ );
  const related = all.filter(item => item.id !== slug)
-  .flatMap(item => inLanguage(item, selected) ?? []).slice(0, 3);
+  .flatMap(item => inLanguage(item, selected) ?? [])
+  .sort((a, b) => (viewsBySlug.get(b.id) ?? 0) - (viewsBySlug.get(a.id) ?? 0))
+  .slice(0, 6);
  const languagePaths = articlePaths(original, preview);
  if (preview) {
   for (const code of Object.keys(languagePaths)) languagePaths[code] += '?preview=1';

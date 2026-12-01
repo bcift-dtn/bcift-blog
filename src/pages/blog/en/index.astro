@@ -1,4 +1,5 @@
 ---
-import BlogIndex from '../../../components/BlogIndex.astro';
+import {blogPath} from '../../../lib/blog-language.mjs';
+
+return Astro.redirect(blogPath('en') + Astro.url.search, 301);
 ---
-<BlogIndex language="en"/>
