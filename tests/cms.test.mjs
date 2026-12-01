@@ -187,6 +187,9 @@ test('HTTP: direct password login, registration closed, roles, revocation and re
   cms.db.prepare('UPDATE articles SET image=?,body=body||? WHERE id=?').run(image.slice(0,-1),'<p><img src="'+image.slice(0,-1)+'" alt="Legacy image"></p>',article.id);
   const listed=await(await call('articles','GET',null,adminCookie)).json();assert.equal(listed.find(p=>p.id===article.id).image,image);assert.ok(listed.find(p=>p.id===article.id).body.includes('src="'+image+'"'));
   const page=await fetch(origin+'/blog/'+article.slug+'/');assert.equal(page.status,200);const pageHtml=await page.text();assert.match(pageHtml,/Ferry guide SEO/);assert.ok(pageHtml.includes('Informasi BCIFT'));const listing=await(await fetch(origin+'/blog/id/')).text();for(const name of ['Destination','Informasi Terminal','Informasi BCIFT'])assert.ok(listing.includes('data-filter="'+name+'"'));assert.equal((listing.match(/data-filter="Destination"/g)||[]).length,1);assert.ok(pageHtml.includes('src="'+image+'"'));assert.match(await(await fetch(origin+'/blog/sitemap.xml')).text(),/dashboard-test-article/);
+  const originalRedirect=await fetch(origin+'/blog/'+article.slug+'/',{redirect:'manual'});
+  assert.equal(originalRedirect.status,301);
+  assert.equal(new URL(originalRedirect.headers.get('location'),origin).pathname,'/blog/id/'+article.slug+'/');
   const englishListing=await fetch(origin+'/blog/',{redirect:'manual'});
   assert.equal(englishListing.status,200);
   const englishDoc=new JSDOM(await englishListing.text());
@@ -194,10 +197,25 @@ test('HTTP: direct password login, registration closed, roles, revocation and re
   assert.equal(englishDoc.window.document.querySelector('[data-language-choice="id"]').getAttribute('href'),'/blog/id/');
   assert.equal(englishDoc.window.document.querySelector('#stories a[href="/blog/'+article.slug+'/"]'),null);
   englishDoc.window.close();
+  const translatedSlug='ferry-travel-guide';
+  const translated={slug:translatedSlug,title:'Ferry travel guide',description:'Ferry travel information',body:'<p>All the information needed before taking a ferry from Batam.</p>',published:true};
+  const translatedResponse=await call('articles','POST',{...article,translation:translated},adminCookie);
+  assert.equal(translatedResponse.status,200,await translatedResponse.clone().text());
+  article=await translatedResponse.json();
+  const oldEnglishArticle=await fetch(origin+'/blog/en/'+article.slug+'/',{redirect:'manual'});
+  assert.equal(oldEnglishArticle.status,301);
+  assert.equal(new URL(oldEnglishArticle.headers.get('location'),origin).pathname,'/blog/'+translatedSlug+'/');
+  const englishArticle=await fetch(origin+'/blog/'+translatedSlug+'/',{redirect:'manual'});
+  assert.equal(englishArticle.status,200);
+  assert.match(await englishArticle.text(),/Ferry travel guide/);
+  const sitemap=await (await fetch(origin+'/blog/sitemap.xml')).text();
+  assert.ok(sitemap.includes('/blog/'+translatedSlug+'/'));
+  assert.ok(sitemap.includes('/blog/id/'+article.slug+'/'));
+  assert.ok(!sitemap.includes('/blog/en/'+article.slug+'/'));
   const previousEnglishListing=await fetch(origin+'/blog/en/',{redirect:'manual'});
   assert.equal(previousEnglishListing.status,301);
   assert.equal(new URL(previousEnglishListing.headers.get('location'),origin).pathname,'/blog/');
-  const eventDoc=new JSDOM(pageHtml),listDoc=new JSDOM(listing);const statToken=eventDoc.window.document.querySelector('meta[name="bcift-article-stat"]').content;const clickToken=listDoc.window.document.querySelector('#stories a[href="/blog/'+article.slug+'/"]').dataset.statClick;eventDoc.window.close();listDoc.window.close();
+  const eventDoc=new JSDOM(pageHtml),listDoc=new JSDOM(listing);const statToken=eventDoc.window.document.querySelector('meta[name="bcift-article-stat"]').content;const clickToken=listDoc.window.document.querySelector('#stories a[href="/blog/id/'+article.slug+'/"]').dataset.statClick;eventDoc.window.close();listDoc.window.close();
   const track=(token,event,extra={})=>fetch(origin+'/blog/events/',{method:'POST',headers:{'Content-Type':'application/json','User-Agent':'Mozilla/5.0 Reader','Sec-Fetch-Site':'same-origin',...extra},body:JSON.stringify({token,event})});
   assert.equal((await track(statToken,'view')).status,204);assert.equal((await track(statToken,'view')).status,204);assert.equal((await track(clickToken,'click')).status,204);assert.equal((await track('invalid','view')).status,400);assert.equal((await track(clickToken,'click',{'Sec-Fetch-Site':'cross-site'})).status,403);assert.equal((await track(statToken,'view',{Cookie:adminCookie})).status,204);
   cms.db.prepare("UPDATE analytics_receipts SET recorded_at=recorded_at-16000 WHERE event='view'").run();assert.equal((await track(statToken,'read')).status,204);
@@ -210,7 +228,7 @@ test('HTTP: direct password login, registration closed, roles, revocation and re
   const tripPayload={image_focus:{desktop:{x:45,y:10},mobile:{x:75,y:5},thumbnail:{x:85,y:15,fit:'contain'}},title:'A destination with travel details',category:'Destination',categories:['Destination','Explore Batam'],description:'A destination guide',body:'<h2>Explore the destination</h2><p>Useful information for planning your visit to this destination.</p>',image,image_alt:'Destination cover',status:'published',destination_trips:[{location:'Sample destination',minutes:35,transport:'Mobil / taksi'}]};
   const tripResponse=await call('articles','POST',tripPayload,adminCookie);assert.equal(tripResponse.status,200,await tripResponse.clone().text());const tripArticle=await tripResponse.json();assert.deepEqual(tripArticle.categories,['Destination','Explore Batam']);assert.deepEqual(tripArticle.destination_trips,tripPayload.destination_trips);
   const tripsListed=await(await call('articles','GET',null,adminCookie)).json();assert.deepEqual(tripsListed.find(a=>a.id===tripArticle.id).destination_trips,tripPayload.destination_trips);
-  const multiListing=await(await fetch(origin+'/blog/id/')).text();const listingDom=new JSDOM(multiListing);try{const card=listingDom.window.document.querySelector('#stories a[href="/blog/'+tripArticle.slug+'/"]');assert.ok(card);assert.equal(card.querySelector('img').style.objectPosition,'85% 15%');assert.equal(card.querySelector('img').style.objectFit,'contain');assert.ok(card.querySelector('.card-image-contain'));const assigned=JSON.parse(card.dataset.categories);for(const category of ['Destination','Explore Batam'])assert.equal(matchesCategory(assigned,category),true);assert.equal(listingDom.window.document.querySelectorAll('#stories a[href="/blog/'+tripArticle.slug+'/"]').length,1);assert.equal(listingDom.window.document.querySelectorAll('[data-filter="Explore Batam"]').length,1);}finally{listingDom.window.close();}
+  const multiListing=await(await fetch(origin+'/blog/id/')).text();const listingDom=new JSDOM(multiListing);try{const card=listingDom.window.document.querySelector('#stories a[href="/blog/id/'+tripArticle.slug+'/"]');assert.ok(card);assert.equal(card.querySelector('img').style.objectPosition,'85% 15%');assert.equal(card.querySelector('img').style.objectFit,'contain');assert.ok(card.querySelector('.card-image-contain'));const assigned=JSON.parse(card.dataset.categories);for(const category of ['Destination','Explore Batam'])assert.equal(matchesCategory(assigned,category),true);assert.equal(listingDom.window.document.querySelectorAll('#stories a[href="/blog/id/'+tripArticle.slug+'/"]').length,1);assert.equal(listingDom.window.document.querySelectorAll('[data-filter="Explore Batam"]').length,1);}finally{listingDom.window.close();}
   const tripHtml=await(await fetch(origin+'/blog/'+tripArticle.slug+'/')).text();assert.ok(tripHtml.includes('--cover-x:45%;--cover-y:10%;--cover-mobile-x:75%;--cover-mobile-y:5%'));assert.deepEqual(tripArticle.image_focus,tripPayload.image_focus);assert.ok(tripHtml.includes('± 35 menit'));assert.ok(tripHtml.includes('Sample destination'));assert.ok(tripHtml.includes('destination-mobile'));assert.ok(tripHtml.includes('destination-desktop'));
   const tripDom=new JSDOM(tripHtml);
   try{const richBody=tripDom.window.document.querySelector('article .article-body');assert.ok(richBody);assert.ok(!richBody.textContent.includes('Sample destination'));assert.ok(!richBody.textContent.includes('35 menit'));}finally{tripDom.window.close();}
@@ -229,7 +247,7 @@ test('HTTP: direct password login, registration closed, roles, revocation and re
    for(const slug of [boundary.slug,'z'.repeat(99)+'-']){
     cms.db.prepare('UPDATE articles SET slug=? WHERE id=?').run(slug,boundary.id);
     const page=await fetch(origin+'/blog/'+slug+'/');assert.equal(page.status,200);assert.ok((await page.text()).includes('</html>'));
-    const list=await fetch(origin+'/blog/id/');assert.equal(list.status,200);const html=await list.text();assert.ok(html.includes('href="/blog/'+slug+'/"'));assert.ok(html.includes('</html>'));
+    const list=await fetch(origin+'/blog/id/');assert.equal(list.status,200);const html=await list.text();assert.ok(html.includes('href="/blog/id/'+slug+'/"'));assert.ok(html.includes('</html>'));
    }
   }finally{cms.db.prepare('DELETE FROM articles WHERE id=?').run(boundary.id);}
   await call('logout','POST',{},adminCookie);assert.equal((await call('articles','GET',null,adminCookie)).status,401);

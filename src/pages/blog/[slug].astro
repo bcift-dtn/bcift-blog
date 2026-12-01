@@ -4,8 +4,14 @@ import {getBlogArticle} from '../../lib/blog-article';
 import {authenticated} from '../../server/cms.mjs';
 
 const preview=Astro.url.searchParams.has('preview')&&authenticated(Astro.cookies.get('bcift_session')?.value);
-const article=await getBlogArticle(Astro.params.slug,undefined,preview);
+const article=await getBlogArticle(Astro.params.slug,"en",preview);
 if (!article) return new Response('Article not found',{status:404,headers:{'X-Robots-Tag':'noindex'}});
+const canonical=article.languagePaths[article.language];
+if (canonical.split('?')[0] !== Astro.url.pathname) {
+ const target=new URL(canonical,Astro.url);
+ for (const [key,value] of Astro.url.searchParams) target.searchParams.set(key,value);
+ return Astro.redirect(target.pathname+target.search,preview?302:301);
+}
 Astro.response.headers.set('Cache-Control','no-store');
 ---
 <BlogArticle {...article}/>

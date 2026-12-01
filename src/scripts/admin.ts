@@ -44,14 +44,15 @@ if($('logout')){
  const form=$<HTMLFormElement>('article-form'),body=$('body');
  const field=(name:string)=>form.elements.namedItem(name) as HTMLInputElement;
  const translatedBody=$('translation-body');
- const translationFields={title:$<HTMLInputElement>('translation-title'),description:$<HTMLTextAreaElement>('translation-description'),seoTitle:$<HTMLInputElement>('translation-seo'),imageAlt:$<HTMLInputElement>('translation-alt')};
+ const translationFields={slug:$<HTMLInputElement>('translation-slug'),title:$<HTMLInputElement>('translation-title'),description:$<HTMLTextAreaElement>('translation-description'),seoTitle:$<HTMLInputElement>('translation-seo'),imageAlt:$<HTMLInputElement>('translation-alt')};
  const translationPublished=$<HTMLInputElement>('translation-published');
  const generate=$<HTMLButtonElement>('generate-translation');
  function translationSnapshot(){
-  return {title:translationFields.title.value,description:translationFields.description.value,seoTitle:translationFields.seoTitle.value,imageAlt:translationFields.imageAlt.value,body:translatedBody.innerHTML,published:translationPublished.checked};
+  return {slug:translationFields.slug.value,title:translationFields.title.value,description:translationFields.description.value,seoTitle:translationFields.seoTitle.value,imageAlt:translationFields.imageAlt.value,body:translatedBody.innerHTML,published:translationPublished.checked};
  }
  function setTranslation(value:Partial<ReturnType<typeof translationSnapshot>>={}){
   for(const key of Object.keys(translationFields) as Array<keyof typeof translationFields>)translationFields[key].value=value[key]??'';
+  translationFields.slug.placeholder=slugify(value.title??'')||'Otomatis dari judul terjemahan';
   translatedBody.innerHTML=value.body??'';
   translationPublished.checked=!!value.published;
  }
@@ -59,6 +60,8 @@ if($('logout')){
   const target=field('language').value==='en'?'id':'en';
   $('translation-language').textContent=target.toUpperCase();
   translatedBody.lang=target;
+  $('source-slug-prefix').textContent=target==='en'?'/blog/id/':'/blog/';
+  $('translation-slug-prefix').textContent=target==='id'?'/blog/id/':'/blog/';
  }
  const coverEditor=initCoverEditor(document,markDirty);
  const slugify=(value:string)=>value.normalize('NFKD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'').slice(0,100).replace(/-$/,'');
@@ -106,7 +109,7 @@ if($('logout')){
   $('destination-trips').replaceChildren();for(const trip of article?.destination_trips??[])addDestination(trip);destinationFields();
   form.inert=!isAdmin&&article?.status==='published';$<HTMLButtonElement>('save-draft').disabled=!isAdmin&&article?.status==='published';
   body.innerHTML=article?.body||'';dirty=false;$('library').hidden=true;$('editor-view').hidden=false;$('editor-heading').textContent=article?'Edit artikel':'Artikel baru';$('save-state').textContent=article?(article.status==='published'?'Terbit':'Draft')+' · Tersimpan':'Belum disimpan';$('delete').hidden=!article||!isAdmin;
-  const preview=$<HTMLAnchorElement>('preview');preview.hidden=!article;preview.href=article?'/blog/'+article.slug+'/?preview=1':'#';$('publish').textContent=article?.status==='published'?'Simpan perubahan':'Terbitkan';cover();seo();window.scrollTo({top:0,behavior:'instant'});
+  const preview=$<HTMLAnchorElement>('preview');preview.hidden=!article;preview.href=article?(article.language==='en'?'/blog/':'/blog/id/')+article.slug+'/?preview=1':'#';$('publish').textContent=article?.status==='published'?'Simpan perubahan':'Terbitkan';cover();seo();window.scrollTo({top:0,behavior:'instant'});
  }
  function showLibrary(){notice('');linkEditor.hide();coverEditor.hide();$('editor-view').hidden=true;$('library').hidden=false;window.scrollTo({top:0,behavior:'instant'});}
  async function save(status:string){
@@ -119,7 +122,7 @@ if($('logout')){
    articles=[result,...articles.filter(article=>article.id!==result.id)];
    let message=status==='published'?'Artikel diterbitkan. Blog dan sitemap sudah diperbarui.':'Draft berhasil disimpan.';
    if(unchanged){$<HTMLInputElement>('search').value='';$<HTMLSelectElement>('status').value='all';showLibrary();}
-   else{const preview=$<HTMLAnchorElement>('preview');preview.hidden=false;preview.href='/blog/'+result.slug+'/?preview=1';$('save-state').textContent='Versi tersimpan; perubahan terbaru belum disimpan';message+=' Perubahan yang dibuat selama penyimpanan masih ada di editor dan belum disimpan.';}
+   else{const preview=$<HTMLAnchorElement>('preview');preview.hidden=false;preview.href=(result.language==='en'?'/blog/':'/blog/id/')+result.slug+'/?preview=1';$('save-state').textContent='Versi tersimpan; perubahan terbaru belum disimpan';message+=' Perubahan yang dibuat selama penyimpanan masih ada di editor dan belum disimpan.';}
    list();notice(message);
    try{await load();}catch{notice(message+' Daftar terbaru belum dapat dimuat; artikel yang tersimpan tetap ditampilkan.');}
   }catch(error){notice((error as Error).message,true);}
@@ -150,6 +153,9 @@ if($('logout')){
    changed();
   }catch(error){notice((error as Error).message,true);}
  });
+ translationFields.title.addEventListener('input',()=>{
+  translationFields.slug.placeholder=slugify(translationFields.title.value)||'Otomatis dari judul terjemahan';
+ });
  field('language').addEventListener('change',()=>{translationPublished.checked=false;translationLanguage();});
  generate.onclick=async()=>{
   if(savingInProgress())return;
@@ -162,7 +168,7 @@ if($('logout')){
     seoTitle:field('seo_title').value,imageAlt:field('image_alt').value,body:body.innerHTML
    })});
    if(snapshot()!==before){notice('Artikel berubah saat diterjemahkan. Buat ulang draf agar memakai isi terbaru.',true);return;}
-   setTranslation(result);markDirty();notice('Draf terjemahan siap diperiksa.');
+   setTranslation({...result,slug:translationFields.slug.value});markDirty();notice('Draf terjemahan siap diperiksa.');
   }catch(error){notice((error as Error).message,true);}
   finally{busy=false;generate.disabled=false;}
  };

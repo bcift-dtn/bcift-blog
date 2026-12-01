@@ -31,6 +31,7 @@ db.exec(`CREATE TABLE IF NOT EXISTS invitations(token TEXT PRIMARY KEY,email TEX
 CREATE TABLE IF NOT EXISTS audit(id INTEGER PRIMARY KEY,actor INTEGER,event TEXT NOT NULL,subject TEXT NOT NULL,created_at TEXT NOT NULL);`);
 db.prepare("DELETE FROM invitations WHERE purpose!='reset'").run();
 export const categories = CATEGORY_VALUES;
+export const reservedArticleSlugs = new Set(['admin','media','sitemap','index','events','featured','en','id']);
 export const slugify = value => String(value).normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 100).replace(/-$/, '');
 const digest = value => createHash('sha256').update(value).digest('hex');
 const normalizeEmail=value=>String(value||'').trim().toLowerCase();
@@ -135,11 +136,30 @@ export function readTranslation(value) {
  try {
   const data = typeof value === 'string' ? JSON.parse(value) : value;
   return {
-   title: text(data?.title,180), description: text(data?.description,500),
+   slug: slugify(data?.slug ?? ''), title: text(data?.title,180), description: text(data?.description,500),
    body: cleanBody(text(data?.body,200000)), seoTitle: text(data?.seoTitle,180),
    imageAlt: text(data?.imageAlt,250), published: data?.published === true
   };
  } catch { return readTranslation({}); }
+}
+// Reserve source slugs so existing unprefixed URLs always resolve to their original article.
+export function translationSlugs(rows) {
+ const used = new Set([...reservedArticleSlugs, ...rows.map(row => row.slug)]);
+ const result = new Map();
+ const entries = rows.map(row => ({row, translation:readTranslation(row.translation)}));
+ entries.sort((a,b) => Number(Boolean(b.translation.slug)) - Number(Boolean(a.translation.slug)));
+ for (const {row,translation} of entries) {
+  if (!translation.title && !translation.slug) continue;
+  const base = translation.slug || slugify(translation.title) || row.slug;
+  let slug = base;
+  for (let n = 2; used.has(slug); n++) {
+   const suffix = '-' + n;
+   slug = base.slice(0,100-suffix.length).replace(/-$/,'') + suffix;
+  }
+  used.add(slug);
+  result.set(row.slug,slug);
+ }
+ return result;
 }
 export function saveArticle(input, id) {
  const previous = id ? db.prepare('SELECT * FROM articles WHERE id=?').get(id) : null;
@@ -159,9 +179,13 @@ export function saveArticle(input, id) {
  if (previous && previous.language !== language && input.translation === undefined) translation.published = false;
  if (translation.published && (!translation.title || !translation.description || sanitizeHtml(translation.body,{allowedTags:[],allowedAttributes:{}}).trim().length < 40)) throw new Error('Lengkapi judul, ringkasan, dan isi terjemahan sebelum menerbitkannya.');
  if (!title || !slug) throw new Error('Judul dan slug wajib diisi.');
- if (['admin','media','sitemap','index','events','featured','en','id'].includes(slug) && previous?.slug !== slug) throw new Error('Slug ini digunakan sistem. Pilih slug lain.');
+ if (reservedArticleSlugs.has(slug) && previous?.slug !== slug) throw new Error('Slug ini digunakan sistem. Pilih slug lain.');
  if (image && !/^https:\/\/[^\s]+$/.test(image) && !/^\/(?:images\/[a-zA-Z0-9_.-]+|blog\/media\/[a-f0-9]{32}\/?)$/.test(image)) throw new Error('Gunakan gambar upload atau URL HTTPS.');
  if (status === 'published' && (!description || !image || !imageAlt || sanitizeHtml(body,{allowedTags:[],allowedAttributes:{}}).trim().length < 40)) throw new Error('Lengkapi ringkasan, gambar, alt gambar, dan isi artikel sebelum menerbitkan.');
+ const others = db.prepare('SELECT slug,translation FROM articles WHERE id IS NOT ? ORDER BY id').all(id ?? null);
+ const occupied = new Set([...others.map(row => row.slug), ...translationSlugs(others).values()]);
+ if (slug !== previous?.slug && occupied.has(slug)) throw new Error('Slug sudah digunakan.');
+ if (translation.slug && (translation.slug === slug || reservedArticleSlugs.has(translation.slug) || occupied.has(translation.slug))) throw new Error('Slug terjemahan sudah digunakan. Pilih slug lain.');
  const now = new Date().toISOString();
  const values = [slug,title,description,category,JSON.stringify(selectedCategories),image,imageAlt,JSON.stringify(imageFocus),text(input.author,100)||'BCIFT Editorial',body,text(input.seo_title,180),text(input.keywords,500),JSON.stringify(destinationTrips),status,previous?.published_at || (status==='published'?now:null),now,language,JSON.stringify(translation)];
  try {
