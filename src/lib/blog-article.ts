@@ -21,12 +21,13 @@ export async function getBlogArticle(slug: string | undefined, language?: string
    .all().map(row => [String(row.slug), Number(row.views)]),
  );
  const related = all.filter(item => item.id !== slug)
-  .flatMap(item => inLanguage(item, selected) ?? [])
+  .flatMap(item => inLanguage(item, selected) ?? []);
+ const popular = [...related]
   .sort((a, b) => (viewsBySlug.get(b.id) ?? 0) - (viewsBySlug.get(a.id) ?? 0))
   .slice(0, 6);
  const languagePaths = articlePaths(original, preview);
  if (preview) {
   for (const code of Object.keys(languagePaths)) languagePaths[code] += '?preview=1';
  }
- return {post, related, language: selected, languagePaths, preview};
+ return {post, related: related.slice(0, 3), popular, language: selected, languagePaths, preview};
 }

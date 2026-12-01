@@ -14,7 +14,7 @@ import {articlePaths} from '../lib/posts';
 import {postCategories} from '../lib/categories.mjs';
 import {articleBody} from '../server/cms.mjs';
 import {blogCategory,blogPath} from '../lib/blog-language.mjs';
-const {post,related,language,languagePaths,preview}=Astro.props;
+const {post,related,popular,language,languagePaths,preview}=Astro.props;
 const id=language==='id';
 const home=blogPath(language);
 const category=data=>postCategories(data).map(value=>blogCategory(value,language)).join(' · ');
@@ -43,7 +43,7 @@ const schema={'@context':'https://schema.org','@graph':[{'@type':'BlogPosting',a
 {headings.some(h=>h.depth===2)&&<section class="sidebar-panel"><h2><SideIcon kind="list"/>{id?"Daftar isi":"Table of contents"}</h2><ol class="toc-list">{headings.filter(h=>h.depth===2).map((h,i)=><li><a href={'#'+h.slug}><span>{i+1}</span>{h.text.replace(/^\d+\.\s*/, '')}</a></li>)}</ol></section>}
 <section class="sidebar-panel"><h2><SideIcon/>{id?"Informasi singkat":"Quick information"}</h2><dl class="quick-facts">{(post.data.quickInfo??[{label:id?'Topik':'Topic',value:category(post.data)},{label:'Terminal',value:'Batam Center'},{label:id?'Persiapan':'Planning',value:id?'Cek informasi terbaru dari operator':'Check current operator information'}]).map((fact,i)=><div><SideIcon kind={['route','pin','pin','clock'][i%4]}/><div><dt>{fact.label}</dt><dd>{fact.value}</dd></div></div>)}</dl><p class="sidebar-note">{id?"Konfirmasikan informasi terbaru dengan operator feri sebelum berangkat.":"Confirm current details with your ferry operator before travelling."}</p></section>
 <section class="sidebar-panel"><h2><SideIcon kind="link"/>{id?"Tautan berguna":"Useful links"}</h2><ul class="useful-links"><li><a href="https://bcift.co.id/schedule">{id?"Jadwal feri":"Ferry schedule"} <span>›</span></a></li><li><a href="https://bcift.co.id/ferry-operator">{id?"Operator feri":"Ferry operators"} <span>›</span></a></li><li><a href="https://bcift.co.id/">{id?"Informasi terminal":"Terminal information"} <span>›</span></a></li><li><a href={home}>{id?"Panduan perjalanan lainnya":"More travel guides"} <span>›</span></a></li></ul></section>
-{related.length>0&&<section class="sidebar-panel"><h2><SideIcon kind="article"/>{id?"Jelajahi lainnya":"More to explore"}</h2><div class="sidebar-stories">{related.map(p=><a data-stat-click={createAnalyticsToken(p.id,'click')} href={articlePaths(p)[language]}><img style={thumbnailStyle(p.data.imageFocus)} src={p.data.image} alt={p.data.imageAlt} width="100" height="84" loading="lazy"/><div><span class="tag">{category(p.data)}</span><h3>{p.data.title}</h3></div></a>)}</div></section>}
+{popular.length>0&&<section class="sidebar-panel"><h2><SideIcon kind="article"/>{id?"Jelajahi lainnya":"More to explore"}</h2><div class="sidebar-stories">{popular.map(p=><a data-stat-click={createAnalyticsToken(p.id,'click')} href={articlePaths(p)[language]}><img style={thumbnailStyle(p.data.imageFocus)} src={p.data.image} alt={p.data.imageAlt} width="100" height="84" loading="lazy"/><div><span class="tag">{category(p.data)}</span><h3>{p.data.title}</h3></div></a>)}</div></section>}
 </aside>
 </div>
 <Banner/>
